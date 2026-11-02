@@ -1,16 +1,18 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: meeting
+  name: {{ .Release.Name }}
 spec:
-  replicas: 3
+  replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
       app: meeting
+      app.kubernetes.io/instance: {{ .Release.Name | quote }}
   template:
     metadata:
       labels:
         app: meeting
+        app.kubernetes.io/instance: {{ .Release.Name | quote }}
       # service discovery for vmagent (kubernetes_sd_configs, role: pod)
       annotations:
         prometheus.io/scrape: "true"
@@ -20,7 +22,8 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: meeting-c
-          image: mos1ck/meeting:1.4
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - name: http
               containerPort: 8080
@@ -28,11 +31,13 @@ spec:
               containerPort: 9090
           envFrom:
             - configMapRef:
-                name: meeting-config
+                name: {{ .Release.Name }}-config
             - secretRef:
-                name: postgres-credentials
+                name: {{ .Values.database.existingSecret | quote }}
             - secretRef:
-                name: meeting-secret
+                name: {{ .Release.Name }}-secret
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
           readinessProbe:
             httpGet:
               path: /_info

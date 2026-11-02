@@ -1,0 +1,15 @@
+replicaCount: 3
+
+config:
+  # service.ns
+  POSTGRES_HOST: postgres-service.default
+  LOG_LEVEL: info
+
+# Starting resource budget; adjust based on production measurements.
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi

@@ -2,21 +2,22 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: meeting-migrate-v1-0
+  name: {{ .Release.Name }}-migrate
 spec:
   backoffLimit: 3
   template:
     metadata:
       labels:
         app: meeting-migrator
+        app.kubernetes.io/instance: {{ .Release.Name | quote }}
     spec:
       restartPolicy: Never
       containers:
         - name: migrate
-          image: mos1ck/meeting:1.4
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           command: [ "sh", "./migrate.sh", "up" ]
           envFrom:
             - configMapRef:
-                name: meeting-config
+                name: {{ .Release.Name }}-config
             - secretRef:
-                name: postgres-credentials
+                name: {{ .Values.database.existingSecret | quote }}

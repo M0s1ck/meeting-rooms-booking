@@ -1,0 +1,6 @@
+replicaCount: 1
+
+config:
+  # service.ns
+  POSTGRES_HOST: postgres-service.default
+  LOG_LEVEL: debug
