@@ -13,10 +13,10 @@ spec:
       restartPolicy: Never
       containers:
         - name: migrate
-          image: mos1ck/meeting:1.1
+          image: mos1ck/meeting:1.4
           command: [ "sh", "./migrate.sh", "up" ]
           envFrom:
             - configMapRef:
                 name: meeting-config
             - secretRef:
-                name: meeting-secret
+                name: postgres-credentials

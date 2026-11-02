@@ -37,12 +37,9 @@ spec:
               containerPort: 5432
           envFrom:
             - secretRef:
-                name: meeting-secret
+                name: postgres-credentials
             - configMapRef:
-                name: meeting-config
-          env:
-            - name: PGDATA
-              value: /var/lib/postgresql/data/pgdata # subdirectory because /var/lib/postgresql/data is where PVC will be mounted
+                name: postgres-config
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql
@@ -67,19 +64,19 @@ spec:
             - name: POSTGRES_DB
               valueFrom:
                 configMapKeyRef:
-                  name: meeting-config
+                  name: postgres-config
                   key: POSTGRES_DB
             - name: DATA_SOURCE_URI
               value: "localhost:5432/$(POSTGRES_DB)?sslmode=disable"
             - name: DATA_SOURCE_USER
               valueFrom:
                 secretKeyRef:
-                  name: meeting-secret
+                  name: postgres-credentials
                   key: POSTGRES_USER
             - name: DATA_SOURCE_PASS
               valueFrom:
                 secretKeyRef:
-                  name: meeting-secret
+                  name: postgres-credentials
                   key: POSTGRES_PASSWORD
           # no readiness probe on purpose: an unready exporter would make the whole
           # pod unready and drop postgres from the headless service DNS

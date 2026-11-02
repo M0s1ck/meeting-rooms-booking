@@ -1,9 +1,10 @@
-# Non-secret configuration of the deploy. Secrets live in secret.yaml.
+# Non-secret configuration for the backend and migrations.
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: meeting-config
 data:
+  # Connection target; keep in sync with the database initialized by postgres-config.
   POSTGRES_DB: "meeting_db"
   POSTGRES_HOST: "postgres-service"
   POSTGRES_PORT: "5432"

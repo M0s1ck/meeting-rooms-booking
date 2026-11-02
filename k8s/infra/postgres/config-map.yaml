@@ -1,0 +1,9 @@
+# Non-secret configuration for PostgreSQL. Credentials live in postgres-credentials.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-config
+data:
+  POSTGRES_DB: "meeting_db"
+  # Use a subdirectory inside the persistent volume for database files.
+  PGDATA: "/var/lib/postgresql/data/pgdata"

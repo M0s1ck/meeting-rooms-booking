@@ -81,6 +81,9 @@ func (s *StrictHandler) PostRoomsCreate(ctx context.Context, request oapi.PostRo
 }
 
 func (s *StrictHandler) GetRoomsList(ctx context.Context, _ oapi.GetRoomsListRequestObject) (oapi.GetRoomsListResponseObject, error) {
+	if err := demoRoomsFault(ctx); err != nil {
+		return oapi.GetRoomsList500JSONResponse(helpers.NewInternalErrorResponse(err.Error())), nil
+	}
 	ucResp, err := s.listRoom.Execute(ctx)
 	if err != nil {
 		return oapi.GetRoomsList500JSONResponse(
