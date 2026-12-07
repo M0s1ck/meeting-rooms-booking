@@ -1,0 +1,83 @@
+# Устанавливает vmalert с тремя правилами для Meeting Rooms и Alertmanager с веб-интерфейсом.
+# vmalert читает метрики из существующей VictoriaMetrics и отправляет алерты в Alertmanager.
+#
+# helm upgrade --install meeting-alerting victoria-metrics-alert \
+#   --repo https://victoriametrics.github.io/helm-charts/ --version 0.51.0 \
+#   -n monitoring --create-namespace -f k8s/infra/observability/alerting/victoria-metrics-alert-values.yaml
+server:
+  fullnameOverride: meeting-alerting-vmalert
+  datasource:
+    url: http://vm-single-victoria-metrics-single-server.monitoring.svc:8428
+  extraArgs:
+    external.url: http://127.0.0.1:18880
+  config:
+    alerts:
+      groups:
+        - name: meeting-rooms
+          interval: 15s
+          rules:
+            - alert: MeetingHighHttp5xx
+              expr: |
+                (
+                  100 * sum by (namespace, app_kubernetes_io_instance) (
+                    increase(meeting_http_requests_total{namespace=~"meeting-backend-(dev|prod)",app="meeting",status=~"5.."}[2m])
+                  ) / sum by (namespace, app_kubernetes_io_instance) (
+                    increase(meeting_http_requests_total{namespace=~"meeting-backend-(dev|prod)",app="meeting"}[2m])
+                  ) > 1
+                )
+                and sum by (namespace, app_kubernetes_io_instance) (
+                  increase(meeting_http_requests_total{namespace=~"meeting-backend-(dev|prod)",app="meeting"}[2m])
+                ) >= 10
+              for: 1m
+              labels:
+                severity: critical
+                service: meeting-rooms
+              annotations:
+                summary: "Более 1% запросов завершаются HTTP 5xx"
+                description: 'Доля 5xx за 2 минуты: {{ printf "%.1f" $value }}%. Проверьте логи API и доступность PostgreSQL.'
+            - alert: MeetingSlowRoomsList
+              expr: |
+                (
+                  100 * (1 -
+                    sum by (namespace, app_kubernetes_io_instance) (
+                      increase(meeting_http_request_duration_seconds_bucket{namespace=~"meeting-backend-(dev|prod)",app="meeting",method="GET",route="/rooms/list",le="0.5"}[2m])
+                    ) / sum by (namespace, app_kubernetes_io_instance) (
+                      increase(meeting_http_request_duration_seconds_count{namespace=~"meeting-backend-(dev|prod)",app="meeting",method="GET",route="/rooms/list"}[2m])
+                    )
+                  ) > 5
+                )
+                and sum by (namespace, app_kubernetes_io_instance) (
+                  increase(meeting_http_request_duration_seconds_count{namespace=~"meeting-backend-(dev|prod)",app="meeting",method="GET",route="/rooms/list"}[2m])
+                ) >= 10
+              for: 1m
+              labels:
+                severity: warning
+                service: meeting-rooms
+              annotations:
+                summary: "Более 5% ответов списка переговорных дольше 500 мс"
+                description: 'Доля медленных ответов GET /rooms/list за 2 минуты: {{ printf "%.1f" $value }}%. Проверьте запросы к PostgreSQL.'
+            - alert: MeetingGoGoroutinesHigh
+              expr: |
+                max by (namespace, app_kubernetes_io_instance, pod) (
+                  go_goroutines{namespace=~"meeting-backend-(dev|prod)",app="meeting"}
+                ) > 200
+              for: 1m
+              labels:
+                severity: warning
+                service: meeting-rooms
+              annotations:
+                summary: "В процессе Meeting Rooms больше 200 горутин"
+                description: 'Pod {{ $labels.pod }}: {{ printf "%.0f" $value }} горутин. Проверьте зависшие запросы и утечки горутин.'
+
+alertmanager:
+  enabled: true
+  fullnameOverride: meeting-alerting-alertmanager
+  image:
+    tag: v0.28.1
+  config:
+    route:
+      receiver: meeting-ui
+      group_by: [alertname, namespace, app_kubernetes_io_instance]
+
+    receivers:
+      - name: meeting-ui
